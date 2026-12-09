@@ -608,6 +608,8 @@ onUnmounted(() => {
             class="req-tab"
             :class="{ active: tab.tabId === activeTab?.tabId }"
             @click="activeTabId = tab.tabId"
+            @mousedown.middle.prevent
+            @auxclick.middle.prevent.stop="closeTab(tab.tabId)"
           >
             <span class="tab-method mono" :class="methodColorClass(tab.request.method)">
               {{ tab.request.method }}
