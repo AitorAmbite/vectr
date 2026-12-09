@@ -37,7 +37,7 @@ Cliente HTTP de escritorio nativo, ultrarrápido y sin bloat construido con **Wa
 
 Descarga `vectr-windows-amd64.zip` desde la [última release](https://github.com/AitorAmbite/vectr/releases/latest), extrae el ZIP y ejecuta `vectr.exe`. Requiere Windows x64 y [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-El ejecutable no está firmado digitalmente; Windows puede mostrar una advertencia de SmartScreen. Cada push o merge en `main` publica una nueva release después de pasar los tests y compilar en Windows. Las PR validan el mismo build sin publicar. También puedes lanzar el workflow **Windows release** manualmente en `main` o subir un tag `v*` para publicar una versión con ese nombre. Se incluye `SHA256SUMS.txt` para verificar el ZIP.
+El ejecutable no está firmado digitalmente; Windows puede mostrar una advertencia de SmartScreen. Cada push o merge en `main` publica una nueva release después de pasar los tests y compilar en Windows, con nombres como `Release v0.0.1`. La versión empieza en `v0.0.1` e incrementa el último número del mayor tag `vX.Y.Z` existente. Las PR validan el mismo build sin publicar. También puedes lanzar el workflow **Windows release** manualmente en `main` o subir un tag `vX.Y.Z` para publicar una versión concreta. Se incluye `SHA256SUMS.txt` para verificar el ZIP.
 
 ## Requisitos de desarrollo
 
