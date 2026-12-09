@@ -33,7 +33,13 @@ Cliente HTTP de escritorio nativo, ultrarrápido y sin bloat construido con **Wa
 - Política `Content-Security-Policy` restrictiva en el WebView y renderizado JSON sin `v-html`.
 - El bridge HTTP de desarrollo está aislado tras el build tag `devbridge` y no se compila en producción.
 
-## Requisitos
+## Descargar para Windows
+
+Descarga `vectr-windows-amd64.zip` desde la [última release](https://github.com/AitorAmbite/vectr/releases/latest), extrae el ZIP y ejecuta `vectr.exe`. Requiere Windows x64 y [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+El ejecutable no está firmado digitalmente; Windows puede mostrar una advertencia de SmartScreen. Cada push o merge en `main` publica una nueva release después de pasar los tests y compilar en Windows. Las PR validan el mismo build sin publicar. También puedes lanzar el workflow **Windows release** manualmente en `main` o subir un tag `v*` para publicar una versión con ese nombre. Se incluye `SHA256SUMS.txt` para verificar el ZIP.
+
+## Requisitos de desarrollo
 
 - **Go** `1.24+`
 - **Node.js** + **pnpm**
