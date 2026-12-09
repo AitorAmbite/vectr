@@ -16,6 +16,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test Unix storage permissions
+        run: go test ./internal/storage -run '^TestStoreSaveAndLoadAtomic$' -count=1
+
   build:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -66,7 +77,7 @@ jobs:
 
   release:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: build
+    needs: [build, test-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
