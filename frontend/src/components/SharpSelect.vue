@@ -28,6 +28,37 @@ const emit = defineEmits<{
 
 const open = ref(false);
 const rootRef = ref<HTMLElement | null>(null);
+const menuRef = ref<HTMLElement | null>(null);
+const menuStyle = ref<Record<string, string>>({});
+
+function toggle() {
+  if (open.value) {
+    open.value = false;
+    return;
+  }
+  const rect = rootRef.value?.getBoundingClientRect();
+  if (!rect) return;
+  const below = Math.max(0, window.innerHeight - rect.bottom - 8);
+  const above = Math.max(0, rect.top - 8);
+  const upwards = below < Math.min(260, props.options.length * 28) && above > below;
+  menuStyle.value = {
+    ...(upwards
+      ? { bottom: `${window.innerHeight - rect.top}px` }
+      : { top: `${rect.bottom}px` }),
+    ...(props.align === "right"
+      ? { right: `${Math.max(8, window.innerWidth - rect.right)}px` }
+      : { left: `${Math.max(8, rect.left)}px` }),
+    minWidth: `${Math.min(rect.width, window.innerWidth - 16)}px`,
+    maxWidth: "calc(100vw - 16px)",
+    maxHeight: `${Math.min(260, upwards ? above : below)}px`,
+  };
+  open.value = true;
+}
+
+function closeOnLayoutChange(e: Event) {
+  if (e.target instanceof Node && menuRef.value?.contains(e.target)) return;
+  open.value = false;
+}
 
 const selected = computed(
   () => props.options.find((o) => o.value === props.modelValue) ?? props.options[0]
@@ -39,7 +70,7 @@ function pick(val: string) {
 }
 
 function onDocClick(e: MouseEvent) {
-  if (open.value && rootRef.value && !rootRef.value.contains(e.target as Node)) {
+  if (open.value && !rootRef.value?.contains(e.target as Node) && !menuRef.value?.contains(e.target as Node)) {
     open.value = false;
   }
 }
@@ -53,11 +84,15 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener("mousedown", onDocClick);
   window.addEventListener("keydown", onKey);
+  window.addEventListener("resize", closeOnLayoutChange);
+  document.addEventListener("scroll", closeOnLayoutChange, true);
 });
 
 onUnmounted(() => {
   document.removeEventListener("mousedown", onDocClick);
   window.removeEventListener("keydown", onKey);
+  window.removeEventListener("resize", closeOnLayoutChange);
+  document.removeEventListener("scroll", closeOnLayoutChange, true);
 });
 </script>
 
@@ -68,24 +103,27 @@ onUnmounted(() => {
       class="ss-trigger mono"
       :class="[triggerClass, selected?.cls, { open }]"
       :title="title"
-      @click="open = !open"
+      :aria-expanded="open"
+      @click="toggle"
     >
       <span class="ss-label">{{ selected?.label ?? "" }}</span>
       <span class="ss-caret">▾</span>
     </button>
 
-    <div v-if="open" class="ss-menu" :class="`align-${align}`">
-      <button
-        v-for="opt in options"
-        :key="opt.value"
-        type="button"
-        class="ss-option mono"
-        :class="[opt.cls, { active: opt.value === modelValue }]"
-        @click="pick(opt.value)"
-      >
-        {{ opt.label }}
-      </button>
-    </div>
+    <Teleport to="body">
+      <div v-if="open" ref="menuRef" class="ss-menu" :style="menuStyle">
+        <button
+          v-for="opt in options"
+          :key="opt.value"
+          type="button"
+          class="ss-option mono"
+          :class="[opt.cls, { active: opt.value === modelValue }]"
+          @click="pick(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -127,9 +165,7 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .ss-menu {
-  position: absolute;
-  top: 100%;
-  min-width: 100%;
+  position: fixed;
   width: max-content;
   max-height: 260px;
   overflow-y: auto;
@@ -140,13 +176,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
 }
-.ss-menu.align-left {
-  left: 0;
-}
-.ss-menu.align-right {
-  right: 0;
-}
 .ss-option {
+  flex-shrink: 0;
   width: 100%;
   height: 28px;
   padding: 0 10px;
