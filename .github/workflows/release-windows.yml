@@ -1,0 +1,89 @@
+name: Windows release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm --dir frontend install --frozen-lockfile
+      - name: Build frontend
+        run: pnpm --dir frontend build
+      - name: Test Go
+        run: go test ./internal/... ./services/...
+      - name: Install matching Wails CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.16
+      - name: Generate Windows resources
+        run: wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+      - name: Build Windows executable
+        env:
+          CGO_ENABLED: '0'
+          GOARCH: amd64
+        run: go build -tags production -trimpath -ldflags="-s -w -H windowsgui" -o dist/vectr.exe .
+      - name: Package portable download
+        shell: pwsh
+        run: |
+          Copy-Item README.md dist/README.md
+          Copy-Item 'frontend/Inter Font License.txt' dist/
+          Compress-Archive -Path dist/* -DestinationPath vectr-windows-amd64.zip
+          $hash = (Get-FileHash vectr-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  vectr-windows-amd64.zip" | Set-Content -Encoding ascii SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vectr-windows-amd64
+          path: |
+            vectr-windows-amd64.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vectr-windows-amd64
+          path: release
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          if [ "$REF_TYPE" = tag ]; then tag="$REF_NAME"; fi
+          gh release create "$tag" release/* --target "$COMMIT" --title "VECTR $tag · Windows x64" --notes "Descarga vectr-windows-amd64.zip, extrae el contenido y ejecuta vectr.exe. Requiere Microsoft Edge WebView2 Runtime. Binario sin firma digital. Commit: $COMMIT" --latest
